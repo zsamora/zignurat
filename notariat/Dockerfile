@@ -1,5 +1,5 @@
 # Golang Docker image
-FROM golang:1.26 AS base
+FROM golang:1.26 AS build
 
 # Move to working directory /build
 WORKDIR /build
@@ -31,10 +31,18 @@ WORKDIR /build/notariat
 RUN mkdir -p static && tailwindcss -i ./tailwind/input.css -o ./static/tailwind.css --minify
 
 # Build the application
-RUN go build -o notariat-app
+RUN CGO_ENABLED=0 go build -o notariat-app
+
+FROM gcr.io/distroless/static-debian13:nonroot
+
+WORKDIR /app
+COPY --from=build /build/notariat/notariat-app ./
+COPY --from=build /build/notariat/templates ./templates
+COPY --from=build /build/notariat/static ./static
+COPY --from=build /build/notariat/img ./img
 
 # Ports exposed
 EXPOSE 9002
 
 # Start the application
-CMD ["/build/notariat/notariat-app"]
+CMD ["/app/notariat-app"]

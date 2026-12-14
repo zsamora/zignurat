@@ -1,5 +1,5 @@
 # Golang Docker image
-FROM golang:1.26 AS base
+FROM golang:1.26 AS build
 
 # Move to working directory /build
 WORKDIR /build
@@ -31,10 +31,17 @@ WORKDIR /build/identirat
 RUN mkdir -p static && tailwindcss -i ./tailwind/input.css -o ./static/tailwind.css --minify
 
 # Build the application
-RUN go build -o identirat-app
+RUN CGO_ENABLED=0 go build -o identirat-app
+
+FROM gcr.io/distroless/static-debian13:nonroot
+
+WORKDIR /app
+COPY --from=build /build/identirat/identirat-app ./
+COPY --from=build /build/identirat/templates ./templates
+COPY --from=build /build/identirat/static ./static
 
 # Ports exposed
 EXPOSE 9000
 
 # Start the application
-CMD ["/build/identirat/identirat-app"]
+CMD ["/app/identirat-app"]
