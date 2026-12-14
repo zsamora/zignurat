@@ -106,7 +106,7 @@ func GetUsers(db *gorm.DB) []User {
 }
 func createUser(db *gorm.DB, user User) {
 	result := db.Create(&user)
-	log.Printf("User ID: %s", user.ID)
+	log.Printf("User ID: %d", user.ID)
 	if result.Error != nil {
 		log.Printf("Error inserting user: %s", result.Error)
 	}
