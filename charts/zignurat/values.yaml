@@ -10,6 +10,7 @@ postgres:
 
 gateway:
   className: eg
+  namespace: envoy-gateway-system
 
 apps:
   identirat:

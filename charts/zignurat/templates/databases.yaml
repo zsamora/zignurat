@@ -34,6 +34,13 @@ spec:
       labels:
         app: {{ $db }}
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: {{ $.Values.postgres.image | quote }}
@@ -49,6 +56,8 @@ spec:
                 secretKeyRef:
                   name: {{ $.Values.existingSecret }}
                   key: {{ upper $name }}_DB_PW
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
           readinessProbe:
             exec:
               command: ["pg_isready", "-U", {{ $app.db.user | quote }}, "-d", {{ $app.db.name | quote }}]
@@ -60,6 +69,10 @@ spec:
             - name: init
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
       volumes:
         - name: init
           configMap:

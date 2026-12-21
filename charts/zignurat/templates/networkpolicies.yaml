@@ -1,0 +1,92 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+{{- range $name, $app := .Values.apps }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}-db
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $name }}-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: {{ $name }}
+      ports:
+        - port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ $name }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Values.gateway.namespace }}
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: {{ keys $.Values.apps | sortAlpha | toJson }}
+      ports:
+        - port: {{ $app.port }}
+  egress:
+    - to:
+      - podSelector:
+          matchLabels:
+            app: {{ $name }}-db
+      ports:
+        - port: 5432
+    {{- range $other, $o := $.Values.apps }}
+    {{- if ne $other $name }}
+    - to:
+      - podSelector:
+          matchLabels:
+            app: {{ $other }}
+      ports:
+        - port: {{ $o.port }}
+    {{- end }}
+    {{- end }}
+  {{- end }}

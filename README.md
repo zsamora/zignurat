@@ -42,14 +42,15 @@ Users log in to Notariat through Identirat. Each service has its own PostgreSQL 
 Requirements: Docker, minikube, kubectl, Helm and openssl. Commands are for bash (Linux, macOS or WSL).
 
 ```bash
-# 1. Cluster and platform setup (once)
-minikube start
+# 1. Cluster and platform setup (once, CNI Calico is for networking security)
+minikube start --cni=calico
 helm install eg oci://docker.io/envoyproxy/gateway-helm --version v1.8.1 \
   -n envoy-gateway-system --create-namespace
 kubectl apply -f k8s/platform/gatewayclass.yaml
 
 # 2. Secrets (once, never committed)
 kubectl create namespace zignurat
+kubectl label ns zignurat pod-security.kubernetes.io/enforce=restricted
 kubectl -n zignurat create secret generic zignurat-secrets \
   --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
   --from-literal=SESSION_SECRET="$(openssl rand -hex 32)" \
@@ -83,11 +84,3 @@ Demo data with two fictional parishes is loaded automatically.
 | org@notariat.com | notariatorg123 | Organización (Santo Espíritu Sagrado) |
 | validator@notariat.com | notariatvalidator123 | Validador (Santo Espíritu Sagrado) |
 | user@notariat.com | notariatuser123 | Usuario |
-
-## Roadmap
-
-- Database migrations, run as a Helm hook
-- CI: tests, `go vet`, `helm lint`, image build and vulnerability scan
-- Small, non-root container images
-- Per-validator signatures and per-parish seals, uploaded through the app
-- Public certificate verification via QR code
