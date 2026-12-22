@@ -1,6 +1,6 @@
 module github.com/zsamora/utils
 
-go 1.26.0
+go 1.26.10
 
 require (
 	github.com/gin-contrib/sessions v1.1.6
