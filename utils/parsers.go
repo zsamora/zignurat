@@ -14,7 +14,7 @@ func FormatDate(t time.Time) string {
 	return fmt.Sprintf("%02d/%02d/%d", day, month, year)
 }
 func FormatDatetime(t time.Time) string {
-	return fmt.Sprintf(t.Format("02/01/2006 15:04:05"))
+	return t.Format("02/01/2006 15:04:05")
 }
 
 func FormatYear(t time.Time) string {
