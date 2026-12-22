@@ -25,7 +25,7 @@ identirat/   Identity service: accounts, roles, password checks (bcrypt), JWT is
 notariat/    Registry service: organizations, books, baptism records, certificates, requests
 utils/       Shared Go module: authentication middleware and sessions
 charts/      Helm chart: both services, their PostgreSQL StatefulSets and HTTP routes
-k8s/         Cluster-wide setup (GatewayClass)
+k8s/         Cluster-wide setup (GatewayClass) and the Argo CD Application
 ```
 
 Users log in to Notariat through Identirat. Each service has its own PostgreSQL database.
@@ -35,22 +35,28 @@ Users log in to Notariat through Identirat. Each service has its own PostgreSQL 
 - Go, Gin, GORM, PostgreSQL 17
 - Server-rendered HTML with htmx, Alpine.js and Tailwind CSS
 - PDF generation with gopdf
-- Kubernetes (minikube), Helm, Gateway API (Envoy Gateway)
+- Kubernetes (minikube), Helm, Gateway API (Envoy Gateway), Argo CD
 
 ## Running it locally
 
 Requirements: Docker, minikube, kubectl, Helm and openssl. Commands are for bash (Linux, macOS or WSL).
 
 ```bash
-# 1. Cluster and platform setup (once, CNI Calico is for networking security)
+# 0. Initialize local Kubernetes cluster (CNI Calico is for networking security)
 minikube start --cni=calico
+
+# 1. Cluster and platform setup (once)
 helm install eg oci://docker.io/envoyproxy/gateway-helm --version v1.8.1 \
   -n envoy-gateway-system --create-namespace
 kubectl apply -f k8s/platform/gatewayclass.yaml
 
-# 2. Secrets (once, never committed)
+# 2. Install Argo CD
+kubectl create namespace argocd
+kubectl apply -n argocd --server-side --force-conflicts \
+  -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+
+# 3. Secrets (once, never committed)
 kubectl create namespace zignurat
-kubectl label ns zignurat pod-security.kubernetes.io/enforce=restricted
 kubectl -n zignurat create secret generic zignurat-secrets \
   --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
   --from-literal=SESSION_SECRET="$(openssl rand -hex 32)" \
@@ -58,13 +64,14 @@ kubectl -n zignurat create secret generic zignurat-secrets \
   --from-literal=NOTARIAT_DB_PW="$(openssl rand -hex 16)" \
   --from-literal=INTERNAL_TOKEN="$(openssl rand -hex 32)"
 
-# 3. Build the images inside minikube and deploy
+# 4. Build the images inside minikube
 minikube image build -t zignurat/identirat:local -f identirat/Dockerfile .
 minikube image build -t zignurat/notariat:local -f notariat/Dockerfile .
-helm install zignurat charts/zignurat -n zignurat \
-  --set apps.identirat.tag=local --set apps.notariat.tag=local
 
-# 4. Expose the Gateway (keep it running)
+# 5. Deploy the application with Argo CD
+kubectl apply -f k8s/argocd/zignurat.yaml
+
+# 6. Expose the Gateway for local development
 minikube tunnel
 ```
 
@@ -73,9 +80,21 @@ minikube tunnel
 - Identirat: http://identirat.localhost
 - Notariat: http://notariat.localhost
 
-### Demo accounts
+### Argo CD
 
-Demo data with two fictional parishes is loaded automatically.
+Open the Argo CD UI on https://localhost:8080 with port forwarding:
+
+```bash
+kubectl port-forward svc/argocd-server -n argocd 8080:443
+```
+
+Login with `admin` and the password obtained with:
+
+```bash
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo
+```
+
+### Demo accounts
 
 | Account | Password | Role |
 |---|---|---|
