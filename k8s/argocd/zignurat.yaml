@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: zignurat
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/zsamora/zignurat.git
+    targetRevision: main
+    path: charts/zignurat
+    helm:
+      releaseName: zignurat
+      parameters:
+        - name: apps.identirat.tag
+          value: local
+        - name: apps.notariat.tag
+          value: local
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: zignurat
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: restricted

@@ -33,7 +33,7 @@ apps:
   notariat:
     image: zignurat/notariat
     tag: "0.2.0"
-    replicas: 2
+    replicas: 1
     port: 9002
     serviceName: notariat-app
     hostname: notariat.localhost
