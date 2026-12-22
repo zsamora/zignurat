@@ -1,5 +1,5 @@
 # Golang Docker image
-FROM golang:1.26 AS build
+FROM golang:1.27 AS build
 
 # Move to working directory /build
 WORKDIR /build
